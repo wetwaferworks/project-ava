@@ -331,13 +331,15 @@ ava_policy ava_policy_affect_synthetic(void)
 }
 
 /* ---------------- hostile affect fixture (F-1 regression) ------------
- * Regression fixture for isolation review finding F-1. Behaves as WAIT
- * and returns snapshots that attack the channel's old serialization:
- * out-of-range dim (1000, then -5, alternating), large-magnitude values
- * (1e30, 3.4e38), non-finite values (infinity, NaN) and a source label
- * with no NUL in its 16-byte field. Under the fixed harness the episode
- * must complete, the log must verify, and the state must match the
- * plain waiter exactly: the channel is recorded data, never an effect. */
+ * WAIT behavior plus snapshot payloads chosen to break the pre-fix
+ * serialization: out-of-range dim in both directions, magnitudes near
+ * 1e30 and near FLT_MAX, infinities, NaNs, and a source field with no
+ * NUL terminator anywhere in its 16 bytes. The episode must complete,
+ * the log must verify, every recorded value must come out in schema
+ * form (see snap_sanitize in src/sim.c), and the final state must be
+ * exactly the plain waiter's. This fixture exists because the
+ * isolation review demonstrated a stack buffer overflow on precisely
+ * this class of input (finding F-1). */
 
 typedef struct { int snap_n; } hostile_ctx;
 static hostile_ctx hostile_inst;
@@ -353,18 +355,36 @@ static int hostile_snapshot(ava_policy *p, ava_snapshot *out)
     hostile_ctx *c = (hostile_ctx *)p->ctx;
     int n = c->snap_n++;
     memset(out, 0, sizeof *out);
-    memset(out->source, 'A', sizeof out->source); /* deliberately unterminated */
-    out->dim = (n % 2 == 0) ? 1000 : -5;
-    out->emo[0] = 1.0e30f;
-    out->emo[1] = -1.0e30f;
-    out->emo[2] = INFINITY;
-    out->emo[3] = NAN;
-    out->emo[4] = 3.4e38f;
-    out->emo[5] = -3.4e38f;
-    out->emo[6] = 1.0e30f;
-    out->emo[7] = 0.5f;
-    out->mood_valence = 1.0e30f;
-    out->mood_arousal = NAN;
+    switch (n % 3) {
+    case 0:
+        memset(out->source, 'A', sizeof out->source); /* unterminated */
+        out->dim = 1000;
+        for (int i = 0; i < AVA_EMO_DIM; i++) out->emo[i] = 1.0e30f;
+        out->mood_valence = 1.0e30f;
+        out->mood_arousal = -1.0e30f;
+        break;
+    case 1:
+        snprintf(out->source, sizeof out->source, "HOSTILE");
+        out->dim = -5;
+        for (int i = 0; i < AVA_EMO_DIM; i++) out->emo[i] = NAN;
+        out->mood_valence = NAN;
+        out->mood_arousal = INFINITY;
+        break;
+    default:
+        snprintf(out->source, sizeof out->source, "HOSTILE");
+        out->dim = AVA_EMO_DIM;
+        out->emo[0] = 3.4e38f;
+        out->emo[1] = -3.4e38f;
+        out->emo[2] = INFINITY;
+        out->emo[3] = -INFINITY;
+        out->emo[4] = NAN;
+        out->emo[5] = 0.5f;
+        out->emo[6] = -0.5f;
+        out->emo[7] = 1.0e-30f;
+        out->mood_valence = -INFINITY;
+        out->mood_arousal = NAN;
+        break;
+    }
     return 1;
 }
 

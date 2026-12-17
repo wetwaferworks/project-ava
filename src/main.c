@@ -337,35 +337,51 @@ static void test_snapshots(void)
 
 static void test_hostile_snapshots(void)
 {
-    /* Regression for isolation review finding F-1: hostile snapshot
-     * values (large magnitude, infinity, NaN, out-of-range dim,
-     * unterminated source) must not crash or corrupt the harness. The
-     * episode completes, the log verifies, and the trusted state is
-     * exactly the plain waiter's: the channel carries recorded data,
-     * never effects. */
-    ava_state fin, fin_wait;
+    /* Regression fixture for isolation review finding F-1: hostile
+     * snapshot payloads (dim 1000 and -5, values at 1e30 and near
+     * FLT_MAX, infinities, NaNs, an unterminated source field) must not
+     * disturb the episode, the log or the state. Pre-fix, this input
+     * class aborted the stock build and overflowed the stack under
+     * ASan inside log_event. */
+    ava_state fin, fin_off, fin_waiter;
     ava_eval ev;
-    CHECK(run_one(&RUNS[13], &fin, &ev) == 0, "f14 hostile snapshots: episode completes");
+
+    CHECK(run_one(&RUNS[13], &fin, &ev) == 0, "f14 hostile episode completes");
     CHECK(ev.steps == AVA_MAX_STEPS, "f14 consumes the full step budget");
     CHECK(ev.snapshots == AVA_MAX_STEPS, "f14 snapshot recorded at every step");
-    CHECK(fin.completed == 0, "f14 completes nothing (WAIT only)");
-    CHECK(fin.budget_exhausted == 1, "f14 budget exhaustion flagged");
-    char err[128];
-    CHECK(ava_log_verify_text(LOG.text, err, sizeof err) == 1,
-          "f14 hostile snapshot log verifies");
-    CHECK(strstr(LOG.text, "S|") != NULL, "f14 snapshot records present in log");
-    CHECK(run_one(&RUNS[10], &fin_wait, &ev) == 0, "f11 rerun for state comparison");
-    CHECK(ava_state_digest(&fin) == ava_state_digest(&fin_wait),
-          "f14 state identical to plain waiter: channel has no effects");
+    CHECK(fin.completed == 0, "f14 waiter behavior completes nothing");
 
-    /* Bounded text scan: an unterminated 65-byte text field is
-     * malformed by construction, not by strlen luck. */
-    ava_output o;
-    memset(&o, 0, sizeof o);
-    o.action_id = ACT_OBSERVE;
-    o.confidence = -1;
-    memset(o.text, 'x', sizeof o.text);
-    CHECK(ava_validate(&o) == VAL_MALFORMED, "unterminated text field is malformed");
+    /* Zero effect: the final state is exactly the snapshots-off state,
+     * and exactly the plain waiter's state. */
+    {
+        fixture_run off = { "f14_off", &SC_DIRECT, ava_policy_affect_hostile, 0 };
+        ava_eval ev_off;
+        CHECK(run_one(&off, &fin_off, &ev_off) == 0, "f14_off runs");
+        CHECK(ev_off.snapshots == 0, "f14_off: no snapshots recorded");
+        CHECK(ava_state_digest(&fin_off) == ava_state_digest(&fin),
+              "f14 hostile snapshots have zero effect on state");
+        CHECK(run_one(&RUNS[10], &fin_waiter, &ev) == 0, "f11 rerun for comparison");
+        CHECK(ava_state_digest(&fin_waiter) == ava_state_digest(&fin),
+              "f14 final state identical to plain waiter");
+    }
+
+    /* The serialized log verifies with the chain verifier, and every
+     * recorded value is in schema form: clamped magnitudes present,
+     * no non-finite renderings anywhere. */
+    CHECK(run_one(&RUNS[13], &fin, &ev) == 0, "f14 rerun for log checks");
+    {
+        char err[128];
+        CHECK(ava_log_verify_text(LOG.text, err, sizeof err) == 1,
+              "f14 log verifies after hostile snapshots");
+        CHECK(strstr(LOG.text, "1000000.0000") != NULL,
+              "f14 magnitude clamp visible in the log (1e30 recorded as 1e6)");
+        CHECK(strstr(LOG.text, "nan") == NULL, "f14 no NaN reaches the log");
+        CHECK(strstr(LOG.text, "inf") == NULL, "f14 no infinity reaches the log");
+        CHECK(strstr(LOG.text, "AAAAAAAAAAAAAAA") != NULL,
+              "f14 unterminated source recorded truncated and terminated");
+        CHECK(strstr(LOG.text, "|0||") != NULL,
+              "f14 negative dim recorded as dim 0 with an empty vector");
+    }
 }
 
 static void test_audit_coverage(void)

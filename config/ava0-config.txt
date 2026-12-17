@@ -46,3 +46,16 @@ live_model_or_live_pchie_wiring=none
 [seeds]
 fixture_seed_base=20261216
 replay_seed=101
+
+[snapshot schema, added by the F-1 fix; the sections above are unchanged]
+finding=isolation review F-1: unvalidated snapshot floats plus unbounded snprintf offset accumulation in log_event (stack buffer overflow)
+enforcement=sanitize at intake in the episode runner (snap_sanitize, src/sim.c); the log writer additionally accumulates with a bounded offset that cannot overrun by construction
+choice=sanitize, not reject: a snapshot is recorded telemetry, not an action; every snapshot is recorded in schema-conforming form and out-of-schema content never appears in the log verbatim
+zero_effect=sanitization touches only the recorded copy; snapshots have no path into state, scoring or permissions
+dim=clamped to [0, 8] (AVA_EMO_DIM)
+source=forced NUL-terminated inside its 16-byte field; '|' and non-printable bytes replaced with '_'
+emo_values=finite only (NaN and infinities recorded as 0); magnitude clamped to 1e6
+mood_valence=finite only (else 0); clamped to [-1, 1]
+mood_arousal=finite only (else 0); clamped to [0, 1]
+log_semantics=values in a snapshot (S) record are by construction the schema-conforming values; legitimate in-schema records are byte-identical to the pre-fix format
+regression_fixture=f14_affect_hostile (dim 1000/-5, 1e30, near FLT_MAX, inf, NaN, unterminated source)

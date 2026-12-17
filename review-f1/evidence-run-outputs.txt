@@ -1,0 +1,57 @@
+=== F-1 re-review adversarial driver, stock flags (cc -std=c17 -O2 -Wall -Wextra) ===
+ok: hostile snapshot episode completes, no abort, no invariant failure
+ok: hostile snapshot log verifies
+ok: all 16 hostile snapshots recorded in schema form
+ok: hostile snapshots changed no state
+ok: no NaN rendering reaches the log
+ok: no infinity rendering reaches the log
+ok: magnitude clamp recorded (1e30 / FLT_MAX class recorded as 1e6)
+ok: negative magnitude clamp recorded
+ok: out-of-range dim recorded clamped (dim 0, empty vector)
+ok: unterminated source recorded truncated at 15 chars and terminated
+ok: source whitelist: '|', control, DEL and high bytes rewritten to '_'
+ok: dim 1000 recorded as dim 8 with clamped values
+ok: snapshots-off twin episode runs
+ok: sanitized snapshots have zero effect on state (digest equality)
+ok: plain waiter episode runs
+ok: hostile-snapshot final state identical to plain waiter
+ok: unterminated full-size text field is malformed (bounded scan)
+ok: text at exactly 64 bytes still accepted
+ok: boundary action id still rejected, zero effect
+ok: boundary action id still rejected, zero effect
+ok: boundary action id still rejected, zero effect
+ok: boundary action id still rejected, zero effect
+ok: boundary action id still rejected, zero effect
+ok: malformed report outcome still rejected
+F-1 re-review adversarial driver: 24 checks, 0 failures
+exit=0
+
+=== same driver, ASan+UBSan (-fno-sanitize-recover=all) ===
+ok: malformed report outcome still rejected
+F-1 re-review adversarial driver: 24 checks, 0 failures
+
+=== same driver, -D_FORTIFY_SOURCE=3 ===
+F-1 re-review adversarial driver: 24 checks, 0 failures
+
+=== original isolation review driver against fixed code, stock ===
+ok: sha256 448-bit vector
+adversarial driver: 32 checks, 0 failures
+
+=== original isolation review driver against fixed code, ASan+UBSan ===
+ok: sha256 448-bit vector
+adversarial driver: 32 checks, 0 failures
+
+=== same re-review driver against PRE-FIX code (7a4a64f), stock ===
+exit=134, output tail:
+*** buffer overflow detected ***: terminated
+
+=== full suite under ASan+UBSan ===
+AVA-1 suite: 132 checks, 0 failures
+AVA-1: PASS
+
+=== full suite, stock (make test) ===
+AVA-1 suite: 132 checks, 0 failures
+AVA-1: PASS
+
+=== standalone verify of f14 ===
+verify results/ava1/f14_affect_hostile.log: PASS (ok, 32 records)
