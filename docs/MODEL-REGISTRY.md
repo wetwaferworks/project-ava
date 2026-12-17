@@ -70,3 +70,45 @@ runtime, together with the read-only adapter implementation reviewed
 under the adapter boundary in src/ava_adapter.h, or (b) JD ruling a
 different, already-loadable frozen checkpoint. Both are JD/Gizmo review
 items, recorded in the full run report.
+
+## Workstation staging update (2026-12-16, overnight, workstation crew)
+
+Recorded on branch ava/workstation-staging. Full detail:
+docs/AVA-WORKSTATION-STAGING-REPORT-2026-12-16.md.
+
+- **Qweno's pack was surfaced on the bench** by the continuation crew
+  from the consortium's own stores and now sits at
+  packs/qweno-u4-5ffe91cf/ (NTSE U4, NQ2 format). Main book
+  5ffe91cf6e137a3d.nq2: 796,049,688 bytes, SHA-256
+  c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239.
+  Tokenizer tokenizer-qwen2.5.qwt1: 3,170,792 bytes, SHA-256
+  1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc.
+  Plus 25 .nq2s shard files; 1.5 GB on disk in total. This freezes the
+  weights identity for every slot below: Qweno's pack, JD's own, per
+  his 23:39 ruling and his 23:54 directive that the weights used are
+  housed in this repository (at this size, via Git LFS or a release
+  asset... a registrar action, not yet done). Still missing: an NQ2
+  runtime staged for AVA and the reviewed adapter. Status for B0, B1,
+  P0, P1 changes from NOT LOADED to WEIGHTS FROZEN, RUNTIME AND ADAPTER
+  OUTSTANDING. P2/P3 unchanged (NOT RUN, auditability still owed).
+- **Workstation (JD's, via Muse Tether): inventory blocked by grants.**
+  The server is in ask-first mode; only machine_status, repo_status and
+  list_dir on R:\repos\muse-tether, and task_list answered. The machine
+  itself: Windows, 12 CPUs, 16,088 MB RAM (4,753 MB free), disk
+  110.3 GB free of 475.6 GB. Whether it already holds checkpoints or a
+  runtime could not be searched (find_files, shell_exec, file_hash all
+  ungranted; requests recorded server-side for JD). Nothing was written
+  to the workstation.
+- **Third-party fallback, FLAGGED, not committed:**
+  qwen2.5-0.5b-instruct-q4_k_m.gguf, official source
+  huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF at revision
+  9217f5db79a29953eb74d5343926648285ec7e67, license Apache-2.0,
+  491,400,032 bytes, SHA-256
+  74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db.
+  Fetched under JD's under-1-GB permission as a B0/B1 fallback only;
+  held on the bench under packs/ (gitignored); enters this repository
+  only on the registrar's clearance of this flag. It is not Qweno and
+  was not substituted for Qweno.
+- Decode timing per configuration: still NOT MEASURED, because no
+  configuration has run anywhere. The gate is unchanged: re-review PASS
+  on the fixed tree, runtime staged, adapter reviewed, then the pilot.
