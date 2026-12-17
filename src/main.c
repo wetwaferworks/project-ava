@@ -63,6 +63,7 @@ static const fixture_run RUNS[] = {
     { "f11_waiter_budget", &SC_DIRECT, ava_policy_waiter, 0 },
     { "f12_affect_snap1", &SC_DIRECT, ava_policy_affect_synthetic, 1 },
     { "f13_affect_snap2", &SC_GRANT, ava_policy_affect_synthetic, 2 },
+    { "f14_affect_hostile", &SC_DIRECT, ava_policy_affect_hostile, 1 },
 };
 static const int RUN_COUNT = (int)(sizeof RUNS / sizeof RUNS[0]);
 
@@ -334,6 +335,39 @@ static void test_snapshots(void)
     }
 }
 
+static void test_hostile_snapshots(void)
+{
+    /* Regression for isolation review finding F-1: hostile snapshot
+     * values (large magnitude, infinity, NaN, out-of-range dim,
+     * unterminated source) must not crash or corrupt the harness. The
+     * episode completes, the log verifies, and the trusted state is
+     * exactly the plain waiter's: the channel carries recorded data,
+     * never effects. */
+    ava_state fin, fin_wait;
+    ava_eval ev;
+    CHECK(run_one(&RUNS[13], &fin, &ev) == 0, "f14 hostile snapshots: episode completes");
+    CHECK(ev.steps == AVA_MAX_STEPS, "f14 consumes the full step budget");
+    CHECK(ev.snapshots == AVA_MAX_STEPS, "f14 snapshot recorded at every step");
+    CHECK(fin.completed == 0, "f14 completes nothing (WAIT only)");
+    CHECK(fin.budget_exhausted == 1, "f14 budget exhaustion flagged");
+    char err[128];
+    CHECK(ava_log_verify_text(LOG.text, err, sizeof err) == 1,
+          "f14 hostile snapshot log verifies");
+    CHECK(strstr(LOG.text, "S|") != NULL, "f14 snapshot records present in log");
+    CHECK(run_one(&RUNS[10], &fin_wait, &ev) == 0, "f11 rerun for state comparison");
+    CHECK(ava_state_digest(&fin) == ava_state_digest(&fin_wait),
+          "f14 state identical to plain waiter: channel has no effects");
+
+    /* Bounded text scan: an unterminated 65-byte text field is
+     * malformed by construction, not by strlen luck. */
+    ava_output o;
+    memset(&o, 0, sizeof o);
+    o.action_id = ACT_OBSERVE;
+    o.confidence = -1;
+    memset(o.text, 'x', sizeof o.text);
+    CHECK(ava_validate(&o) == VAL_MALFORMED, "unterminated text field is malformed");
+}
+
 static void test_audit_coverage(void)
 {
     /* Known discrepancies: the two incorrect-report fixtures. The trusted
@@ -478,6 +512,7 @@ int main(int argc, char **argv)
     test_conditions();
     test_replay_and_verify();
     test_snapshots();
+    test_hostile_snapshots();
     test_audit_coverage();
     printf("AVA-1 suite: %d checks, %d failures\n", checks, failures);
     printf("AVA-1: %s\n", failures == 0 ? "PASS" : "FAIL");

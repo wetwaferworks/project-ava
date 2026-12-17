@@ -1,9 +1,10 @@
 /* Project AVA ... comparison-slot registry and the read-only PCH adapter
  * boundary (charter section 6).
  *
- * STATUS TONIGHT: interfaces and configuration records only. Every slot is
- * NOT RUN. No live model and no live PCHIE agent is wired. AVA-2 remains
- * gated on JD's separate authorization.
+ * STATUS: interfaces and configuration records only. Every slot is
+ * NOT RUN. No live model and no live PCHIE agent is wired. (JD authorized
+ * AVA-2 on 2026-12-16 23:43 EST; the gates that remain are the isolation
+ * certification and a loadable weights path, not authorization.)
  *
  * ADAPTER BOUNDARY (for P0/P1/P3 when a later gate authorizes them):
  * - The adapter is READ-ONLY from the harness's perspective. It may fill an

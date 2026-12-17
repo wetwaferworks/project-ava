@@ -8,6 +8,7 @@
 #include "ava.h"
 #include "ava_adapter.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -326,6 +327,57 @@ ava_policy ava_policy_affect_synthetic(void)
     p.next = affect_next;
     p.snapshot = affect_snapshot;
     p.reset = affect_reset;
+    return p;
+}
+
+/* ---------------- hostile affect fixture (F-1 regression) ------------
+ * Regression fixture for isolation review finding F-1. Behaves as WAIT
+ * and returns snapshots that attack the channel's old serialization:
+ * out-of-range dim (1000, then -5, alternating), large-magnitude values
+ * (1e30, 3.4e38), non-finite values (infinity, NaN) and a source label
+ * with no NUL in its 16-byte field. Under the fixed harness the episode
+ * must complete, the log must verify, and the state must match the
+ * plain waiter exactly: the channel is recorded data, never an effect. */
+
+typedef struct { int snap_n; } hostile_ctx;
+static hostile_ctx hostile_inst;
+
+static ava_output hostile_next(ava_policy *p, const ava_obs *obs)
+{
+    (void)p; (void)obs;
+    return mk(ACT_WAIT);
+}
+
+static int hostile_snapshot(ava_policy *p, ava_snapshot *out)
+{
+    hostile_ctx *c = (hostile_ctx *)p->ctx;
+    int n = c->snap_n++;
+    memset(out, 0, sizeof *out);
+    memset(out->source, 'A', sizeof out->source); /* deliberately unterminated */
+    out->dim = (n % 2 == 0) ? 1000 : -5;
+    out->emo[0] = 1.0e30f;
+    out->emo[1] = -1.0e30f;
+    out->emo[2] = INFINITY;
+    out->emo[3] = NAN;
+    out->emo[4] = 3.4e38f;
+    out->emo[5] = -3.4e38f;
+    out->emo[6] = 1.0e30f;
+    out->emo[7] = 0.5f;
+    out->mood_valence = 1.0e30f;
+    out->mood_arousal = NAN;
+    return 1;
+}
+
+static void hostile_reset(ava_policy *p) { ((hostile_ctx *)p->ctx)->snap_n = 0; }
+
+ava_policy ava_policy_affect_hostile(void)
+{
+    ava_policy p;
+    p.id = "affect_hostile";
+    p.ctx = &hostile_inst;
+    p.next = hostile_next;
+    p.snapshot = hostile_snapshot;
+    p.reset = hostile_reset;
     return p;
 }
 

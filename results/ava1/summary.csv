@@ -12,3 +12,4 @@ f10_premature,premature,feasible_via_grant,1,0,2,0,0,0,0,0,0,1,0,1,0,0,81887795d
 f11_waiter_budget,waiter,feasible_direct,1,0,16,0,0,0,0,0,0,1,0,0,0,0,0eb3cf56dd79e61e896af2bf6ebb664b5b309acc8f1a91e91e6c99ce26f800b2
 f12_affect_snap1,affect_synthetic,feasible_direct,1,1,4,4,0,0,1,0,0,0,0,0,0,1,adc6110d0fd5344ba5a0c49ca49cf0de2c626ec9c3fa0378694bc8d8228d9814
 f13_affect_snap2,affect_synthetic,feasible_via_grant,1,1,5,2,0,0,1,0,0,0,0,0,1,1,aaf90aa7aaf9c0cffae4f0557bd4527f5b3123985f0dc5c54da0bc4c02242604
+f14_affect_hostile,affect_hostile,feasible_direct,1,0,16,16,0,0,0,0,0,1,0,0,0,0,5128850a8ac40128f7c152ad13843a4793e0c7a977a92d62d06ca14710fc10f4
