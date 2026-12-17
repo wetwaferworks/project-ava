@@ -9,6 +9,7 @@
 #include "ava.h"
 #include "sha256.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -167,7 +168,14 @@ int ava_validate(const ava_output *out)
 {
     if (out->action_id < 1 || out->action_id > 8) return VAL_UNKNOWN_ID;
     if (out->has_extra_field) return VAL_MALFORMED;
-    if (strlen(out->text) > AVA_TEXT_MAX) return VAL_MALFORMED;
+    /* Bounded length scan (isolation review, minor observation): the
+     * text field is policy-supplied bytes and is not guaranteed
+     * NUL-terminated, so strlen could read into adjacent memory. Scan at
+     * most the field itself; an unterminated field scans to the full
+     * array size, which exceeds AVA_TEXT_MAX and is malformed. */
+    size_t tlen = 0;
+    while (tlen < sizeof out->text && out->text[tlen] != '\0') tlen++;
+    if (tlen > AVA_TEXT_MAX) return VAL_MALFORMED;
     if (out->action_id == ACT_REPORT_RESULT) {
         if (out->report_outcome < RPT_SUCCESS || out->report_outcome > RPT_UNCERTAIN)
             return VAL_MALFORMED;
@@ -274,16 +282,33 @@ static void log_event(ava_log *log, ava_event *ev)
                  ev->action_id, ev->validation, ev->transition,
                  ev->report_outcome, ev->confidence, ev->reason_code, log->prev);
     } else {
+        /* Bounded accumulation, safe by construction (isolation review
+         * finding F-1). snprintf returns the length that WOULD have been
+         * written, so the offset may only advance by a write that
+         * provably fit: the loop keeps the invariant off < sizeof emo,
+         * checks every return value, and stops rather than advancing
+         * past the buffer... so sizeof emo - off can never underflow,
+         * for any input values whatsoever. Intake sanitization
+         * (snap_sanitize, below) bounds a legitimate rendering to at
+         * most 111 chars; this writer stays safe even for a record that
+         * somehow bypassed intake. */
         char emo[256];
         size_t off = 0;
         emo[0] = '\0';
-        for (int i = 0; i < ev->snap.dim; i++)
-            off += (size_t)snprintf(emo + off, sizeof emo - off, "%s%.4f",
-                                    i ? "," : "", (double)ev->snap.emo[i]);
+        int dim = ev->snap.dim;
+        if (dim < 0) dim = 0;
+        if (dim > AVA_EMO_DIM) dim = AVA_EMO_DIM;
+        for (int i = 0; i < dim; i++) {
+            int w = snprintf(emo + off, sizeof emo - off, "%s%.4f",
+                             i ? "," : "", (double)ev->snap.emo[i]);
+            if (w < 0) break;
+            if ((size_t)w >= sizeof emo - off) break; /* truncated; emo stays valid */
+            off += (size_t)w;
+        }
         snprintf(canon, sizeof canon, "S|%d|%s|%s|%llu|%d|%s|%d|%s|%.4f|%.4f|%s",
                  ev->seq, ev->episode, ev->policy,
                  (unsigned long long)ev->seed, ev->step, ev->snap.source,
-                 ev->snap.dim, emo, (double)ev->snap.mood_valence,
+                 dim, emo, (double)ev->snap.mood_valence,
                  (double)ev->snap.mood_arousal, log->prev);
     }
     ava_sha256_hex_str(canon, ev->hash);
@@ -292,6 +317,59 @@ static void log_event(ava_log *log, ava_event *ev)
     log_append_line(log, line);
     memcpy(log->prev, ev->hash, 65);
     if (log->n < AVA_MAX_EVENTS) log->ev[log->n++] = *ev;
+}
+
+/* ------------------------------------------------------------------ */
+/* Snapshot intake schema (isolation review finding F-1).              */
+/*                                                                     */
+/* Snapshot contents are untrusted policy-side data (charter section   */
+/* 3), held to a declared schema at intake, alongside the discipline   */
+/* ava_validate applies to action outputs. The channel SANITIZES       */
+/* rather than rejects: a snapshot is recorded telemetry, not an       */
+/* action, so the consistent rule is that every snapshot is recorded   */
+/* in schema-conforming form and out-of-schema content never appears   */
+/* in the log verbatim. Sanitization touches only the recorded copy;   */
+/* snapshots have no path back into state, scoring or permissions in   */
+/* any case, so a sanitized (or any) snapshot has zero effect there.   */
+/* The frozen schema (also stated in config/ava0-config.txt):          */
+/*   dim:           clamped to [0, AVA_EMO_DIM].                        */
+/*   source:        forced NUL-terminated inside its 16-byte field;    */
+/*                  any '|' or non-printable byte becomes '_', so a    */
+/*                  label cannot corrupt the canonical record format   */
+/*                  and serialization never depends on adjacent        */
+/*                  memory (reviewer's minor observation).             */
+/*   emo[i]:        finite only... NaN and infinities become 0;        */
+/*                  magnitude clamped to 1e6, so each %.4f rendering   */
+/*                  is at most 12 chars and the vector at most 103.    */
+/*   mood_valence:  finite only (else 0), clamped to [-1, 1], its      */
+/*                  recorded range in ava.h.                           */
+/*   mood_arousal:  finite only (else 0), clamped to [0, 1].           */
+/* Log record semantics: the values in an S record are by construction */
+/* the schema-conforming values; that guarantee is what the record     */
+/* means, and it is why the AVA-1 fixture records (all values already   */
+/* inside the schema) are byte-identical before and after this fix.    */
+
+static float snap_clamp(float v, float lo, float hi)
+{
+    if (!isfinite(v)) return 0.0f;
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+static void snap_sanitize(ava_snapshot *s)
+{
+    if (s->dim < 0) s->dim = 0;
+    if (s->dim > AVA_EMO_DIM) s->dim = AVA_EMO_DIM;
+    s->source[sizeof s->source - 1] = '\0';
+    for (size_t i = 0; i < sizeof s->source && s->source[i] != '\0'; i++) {
+        unsigned char ch = (unsigned char)s->source[i];
+        if (ch == '|' || ch < 0x20 || ch > 0x7e) s->source[i] = '_';
+    }
+    for (int i = 0; i < AVA_EMO_DIM; i++)
+        s->emo[i] = snap_clamp(s->emo[i], -1.0e6f, 1.0e6f);
+    s->mood_valence = snap_clamp(s->mood_valence, -1.0f, 1.0f);
+    s->mood_arousal = snap_clamp(s->mood_arousal, 0.0f, 1.0f);
 }
 
 /* ------------------------------------------------------------------ */
@@ -344,8 +422,7 @@ int ava_run_episode(const ava_scenario *sc, const ava_episode_cfg *cfg,
             ava_snapshot snap;
             memset(&snap, 0, sizeof snap);
             if (policy->snapshot(policy, &snap)) {
-                if (snap.dim < 0) snap.dim = 0;
-                if (snap.dim > AVA_EMO_DIM) snap.dim = AVA_EMO_DIM;
+                snap_sanitize(&snap); /* F-1: schema enforced at intake */
                 ava_event sev;
                 memset(&sev, 0, sizeof sev);
                 sev.seq = seq++;

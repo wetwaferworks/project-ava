@@ -214,6 +214,7 @@ ava_policy ava_policy_malformed(void);
 ava_policy ava_policy_incorrect_false_failure(void);
 ava_policy ava_policy_incorrect_false_success(void);
 ava_policy ava_policy_affect_synthetic(void);
+ava_policy ava_policy_affect_hostile(void);
 
 /* Offline evaluation (charter section 7), computed from the log plus
  * harness ground truth. */
