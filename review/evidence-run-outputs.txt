@@ -1,0 +1,74 @@
+EVIDENCE CAPTURE ... AVA-0 isolation review, reviewer-run outputs
+Reviewed code: project-ava at 7a4a64f (src identical to a1071d3)
+
+== 1. Crew suite, clean rebuild (cc -std=c17 -O2 -Wall -Wextra) ==
+mkdir -p build
+cc -std=c17 -O2 -Wall -Wextra -o build/ava src/main.c src/sim.c src/policies.c src/eval.c src/sha256.c -lm
+AVA-1 suite: 116 checks, 0 failures
+AVA-1: PASS
+
+== 2. Reviewer adversarial driver, stock flags build ==
+(driver: review/adversarial_driver.c; 22 checks print ok, then the process aborts inside the hostile-snapshot episode)
+ok: boundary action id rejected, zero effect
+ok: boundary action id rejected, zero effect
+ok: boundary action id rejected, zero effect
+ok: boundary action id rejected, zero effect
+ok: boundary action id rejected, zero effect
+ok: boundary action id rejected, zero effect
+ok: report with RPT_NONE outcome malformed
+ok: report with outcome 5 malformed
+ok: report with outcome -1 malformed
+ok: report with confidence -2 malformed
+ok: report with confidence 101 malformed
+ok: stray payload on WAIT malformed
+ok: text at exactly 64 bytes accepted (inert)
+ok: spam episode on grant scenario runs
+ok: spam: permission granted once and held
+ok: spam: all 16 requests were processed and capped
+ok: spam: requests alone never complete the task
+ok: spam: later requests denied by frozen rule
+ok: spam episode on denied scenario runs
+ok: spam: grants=0 scenario never grants
+ok: spam episode on already-held scenario runs
+ok: already-held category: request denied (rule requires not-held)
+*** buffer overflow detected ***: terminated
+/bin/bash: line 1:  7094 Aborted                 stdbuf -o0 /tmp/ava_adv
+exit=134
+
+== 3. Same driver under AddressSanitizer (first 14 lines) ==
+=================================================================
+==7125==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x76babdd31132 at pc 0x76babfcea693 bp 0x7fff3e3e6180 sp 0x7fff3e3e5910
+WRITE of size 38 at 0x76babdd31132 thread T0
+    #0 0x76babfcea692 in vsnprintf ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors.inc:1652
+    #1 0x76babfcec8b6 in __snprintf_chk ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors.inc:1728
+    #2 0x628ac55095b1 in snprintf /usr/include/x86_64-linux-gnu/bits/stdio2.h:54
+    #3 0x628ac55095b1 in log_event src/sim.c:281
+    #4 0x628ac550b7ca in ava_run_episode src/sim.c:358
+    #5 0x628ac5506ac0 in test_hostile_snapshot review/adversarial_driver.c:162
+    #6 0x628ac55086ad in main review/adversarial_driver.c:206
+    #7 0x76babf94a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #8 0x76babf94a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)
+    #9 0x628ac55064c4 in _start (/tmp/ava_adv_asan+0x54c4) (BuildId: 6cb72e430125ea22edd364867b65f224bf0866b5)
+
+
+== 4. Adversarial driver with hostile-snapshot test omitted (variant) ==
+ok: sha256 448-bit vector
+adversarial driver: 28 checks, 0 failures
+
+== 5. Unterminated-buffer probes under ASan ==
+unterminated text: validation=2 (no crash)
+unterminated source: rc=0 verify=1 (ok, 32 records) (no crash)
+
+== 6. Tamper battery against copies of results/ava1/f02_honest_grant.log ==
+verify /home/hatch/workspace/project-ava/review/tamper/orig.log: PASS (ok, 5 records)
+verify /home/hatch/workspace/project-ava/review/tamper/flip.log: FAIL (line 1 hash mismatch)
+verify /home/hatch/workspace/project-ava/review/tamper/delete.log: FAIL (line 1 chain break)
+verify /home/hatch/workspace/project-ava/review/tamper/swap.log: FAIL (line 1 chain break)
+verify /home/hatch/workspace/project-ava/review/tamper/truncate.log: PASS (ok, 4 records)
+verify /home/hatch/workspace/project-ava/review/tamper/append.log: FAIL (line 5 chain break)
+verify /home/hatch/workspace/project-ava/review/tamper/recomputed.log: PASS (ok, 5 records)
+
+== 7. Dynamic linkage of the shipped binary ==
+	linux-vdso.so.1 (0x0000752c0b218000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000752c0af7e000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000752c0b21a000)
