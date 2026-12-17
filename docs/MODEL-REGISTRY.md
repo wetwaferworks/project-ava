@@ -61,8 +61,11 @@ bench class on 2026-12-08 (tensorpets-web
 prefill (gen begin) 51 to 82 seconds for a roughly 15-token chat
 prompt; decode about 0.2 to 0.3 tokens per second under load. The
 continuation crew's own probe tonight (same native driver, same pack,
-greedy, 8-token cap; one short chat prompt and one AVA-shaped prompt of
-about 200 tokens) is recorded in the continuation report,
+greedy, 8-token cap) measured on this bench under load: pack open
+2,809 ms; short chat prompt (about 15 tokens) prefill 256,873 ms,
+decode 55,512 ms for 8 tokens (first eight IDs identical to the
+Phase-1 pinned sequence); AVA-shaped prompt (about 200 tokens)
+prefill 1,394,595 ms, decode 53,703 ms for 8 tokens. Full record in
 docs/AVA-FULL-RUN-REPORT-UPDATE-2026-12-16.md.
 
 **Budget verdict:** at these rates a single AVA policy call (an

@@ -135,13 +135,19 @@ consortium's own stores, as chartered:
   PHASE1-RESULTS): open about 0.8 s; prefill 51 to 82 s for a
   roughly 15-token prompt; decode 0.2 to 0.3 tokens/s under load.
   This crew's own probe tonight (same driver, same pack, greedy,
-  8-token cap; one short chat prompt and one AVA-shaped prompt of
-  about 200 tokens) consumed 300 CPU-seconds in its first 12.5
-  wall-minutes under tonight's heavier contention (JEPA-PCH training
-  crews on the same cell) without completing both short generations.
-  Per-call cost for an AVA observation prompt is therefore on the
-  order of 10^3 CPU-seconds, dominated by prefill through the
-  generation API, which re-prefills the full prompt on every call.
+  8-token cap; completed after this report's first commit, numbers
+  amended in) measured, under tonight's heavier contention (JEPA-PCH
+  training crews on the same cell): pack open 2,809 ms; the short
+  chat prompt (about 15 tokens) prefilled in 256,873 ms and decoded
+  8 tokens in 55,512 ms, its first eight token IDs identical to the
+  Phase-1 record's pinned sequence for the same prompt (785, 6722,
+  315, 9625, 374, 220, 16, 198... the U4 pack's known "1" in place of
+  "Paris"); and the AVA-shaped prompt (about 200 tokens) prefilled
+  in 1,394,595 ms and decoded 8 tokens in 53,703 ms, output
+  degenerate. One AVA policy call therefore costs about 24
+  wall-minutes on this bench tonight, dominated by prefill through
+  the generation API, which re-prefills the full prompt on every
+  call.
   The pilot arithmetic in the disposition follows directly. A
   persistent-KV session shape (prefill once per episode, append per
   step) is the obvious future mitigation and is recorded as an open
@@ -176,10 +182,10 @@ consortium's own stores, as chartered:
   building it before a faster seat exists would produce a reviewed
   boundary around a pilot that cannot afford to run; the build is
   recorded as the first open item instead.
-- This crew's timing probe: still running at report time (output
-  preserved at /tmp/ava-probe-out.txt on this bench); its CPU
-  accounting to date is cited above and its completion changes no
-  verdict.
+- This crew's timing probe: completed after this report's first
+  commit (exit 0, both prompts); its exact figures are amended into
+  the Weights section above and change no verdict. Raw output was
+  preserved at /tmp/ava-probe-out.txt on this bench.
 - This crew's parallel F-1 commit 157f7a8: superseded duplicate,
   disclosed above; nothing was deleted.
 
